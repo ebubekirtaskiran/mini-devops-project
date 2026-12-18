@@ -1,9 +1,9 @@
 const express = require('express');
 const app = express();
-const path = require('path'); 
+const path = require('path');
+const db = require('./db');
 const PORT = process.env.PORT || 3000;
 
-// Middleware - JSON formatında veri almak için
 app.use(express.json());
 
 // Basit İstek Loglama Middleware'i (Monitoring için)
@@ -16,22 +16,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Static dosyaları (frontend) dışarı sunma
 app.use(express.static('src/public'));
 
-// In-Memory Veri Deposu (Geçici olarak bellek üzerinde tutuyoruz)
-let tickets = [
-  {
-    id: 1,
-    title: 'Sistem Giriş Hatası',
-    description: 'Kullanıcılar giriş yaparken 500 hatası alıyor.',
-    priority: 'High',
-    status: 'Open',
-    createdAt: new Date().toISOString()
-  }
-];
-
-// Health Check Endpoint (Monitoring için)
+// Health Check Endpoint
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'UP',
@@ -41,74 +28,159 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Task #4: F1 - Yeni Destek Talebi Oluşturma (POST)
+// --- KULLANICI / ÇALIŞAN GİRİŞ & YÖNETİM ENDPOINT'LERİ ---
+
+// Giriş Yap (Admin veya Çalışan)
+app.post('/api/login', (req, res) => {
+  const { username, password } = req.body;
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Kullanıcı adı ve şifre zorunludur.' });
+  }
+
+  db.get(
+    'SELECT id, username, fullName, role, createdAt FROM users WHERE username = ? AND password = ?',
+    [username, password],
+    (err, user) => {
+      if (err) return res.status(500).json({ error: err.message });
+      if (!user) return res.status(401).json({ error: 'Hatalı kullanıcı adı veya şifre.' });
+      res.status(200).json({ message: 'Giriş başarılı', user });
+    }
+  );
+});
+
+// Tüm Çalışanları Listele (Admin için)
+app.get('/api/users', (req, res) => {
+  db.all('SELECT id, username, fullName, role, createdAt FROM users', [], (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.status(200).json(rows);
+  });
+});
+
+// Yeni Çalışan Ekle
+app.post('/api/users', (req, res) => {
+  const { username, password, fullName, role } = req.body;
+  if (!username || !password || !fullName) {
+    return res.status(400).json({ error: 'Tüm alanlar zorunludur.' });
+  }
+
+  db.run(
+    'INSERT INTO users (username, password, fullName, role) VALUES (?, ?, ?, ?)',
+    [username, password, fullName, role || 'employee'],
+    function (err) {
+      if (err) return res.status(400).json({ error: 'Bu kullanıcı adı zaten mevcut.' });
+      res.status(201).json({ id: this.lastID, username, fullName, role: role || 'employee' });
+    }
+  );
+});
+
+// --- DESTEK TALEPLERİ (TICKETS) ENDPOINT'LERİ ---
+
+// Yeni Talep Oluştur
 app.post('/api/tickets', (req, res) => {
   const { title, description, priority } = req.body;
-
   if (!title || !description) {
     return res.status(400).json({ error: 'Başlık ve açıklama zorunludur.' });
   }
 
-  const newTicket = {
-    id: tickets.length + 1,
-    title,
-    description,
-    priority: priority || 'Medium',
-    status: 'Open',
-    createdAt: new Date().toISOString()
-  };
-
-  tickets.push(newTicket);
-  res.status(201).json(newTicket);
+  const createdAt = new Date().toISOString();
+  db.run(
+    'INSERT INTO tickets (title, description, priority, status, adminNote, createdAt) VALUES (?, ?, ?, ?, ?, ?)',
+    [title, description, priority || 'Medium', 'Open', '', createdAt],
+    function (err) {
+      if (err) return res.status(500).json({ error: err.message });
+      res.status(201).json({
+        id: this.lastID,
+        title,
+        description,
+        priority: priority || 'Medium',
+        status: 'Open',
+        adminNote: '',
+        createdAt
+      });
+    }
+  );
 });
 
-// Task #5: F2 - Talepleri Listeleme ve Öncelik/Durum Filtreleme (GET)
+// Talepleri Listele ve Filtrele
 app.get('/api/tickets', (req, res) => {
   const { priority, status } = req.query;
-  let result = tickets;
+  let query = 'SELECT * FROM tickets WHERE 1=1';
+  const params = [];
 
   if (priority) {
-    result = result.filter(t => t.priority.toLowerCase() === priority.toLowerCase());
+    query += ' AND LOWER(priority) = LOWER(?)';
+    params.push(priority);
   }
-
   if (status) {
-    result = result.filter(t => t.status.toLowerCase() === status.toLowerCase());
+    query += ' AND LOWER(status) = LOWER(?)';
+    params.push(status);
   }
+  query += ' ORDER BY id DESC';
 
-  res.status(200).json(result);
+  db.all(query, params, (err, rows) => {
+    if (err) return res.status(500).json({ error: err.message });
+    res.status(200).json(rows);
+  });
 });
 
-// Task #6: F3 - Talep Durumunu Güncelleme (PUT)
+// Talep Durumu ve Admin Geri Dönüş Notu Güncelle
 app.put('/api/tickets/:id', (req, res) => {
   const ticketId = parseInt(req.params.id);
-  const { status, priority } = req.body;
+  const { status, priority, adminNote } = req.body;
 
-  const ticket = tickets.find(t => t.id === ticketId);
+  db.get('SELECT * FROM tickets WHERE id = ?', [ticketId], (err, ticket) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!ticket) return res.status(404).json({ error: 'Talep bulunamadı.' });
 
-  if (!ticket) {
-    return res.status(404).json({ error: 'Talep bulunamadı.' });
-  }
+    const newStatus = status || ticket.status;
+    const newPriority = priority || ticket.priority;
+    const newNote = adminNote !== undefined ? adminNote : ticket.adminNote;
 
-  if (status) ticket.status = status;
-  if (priority) ticket.priority = priority;
-
-  res.status(200).json(ticket);
+    db.run(
+      'UPDATE tickets SET status = ?, priority = ?, adminNote = ? WHERE id = ?',
+      [newStatus, newPriority, newNote, ticketId],
+      (updateErr) => {
+        if (updateErr) return res.status(500).json({ error: updateErr.message });
+        res.status(200).json({ ...ticket, status: newStatus, priority: newPriority, adminNote: newNote });
+      }
+    );
+  });
 });
 
-// F4: Destek Talebini Silme (DELETE)
+// Talep Sil
 app.delete('/api/tickets/:id', (req, res) => {
   const ticketId = parseInt(req.params.id);
-  const index = tickets.findIndex(t => t.id === ticketId);
-
-  if (index === -1) {
-    return res.status(404).json({ error: 'Silinecek talep bulunamadı.' });
-  }
-
-  tickets.splice(index, 1);
-  res.status(200).json({ message: 'Talep başarıyla silindi.' });
+  db.run('DELETE FROM tickets WHERE id = ?', [ticketId], function (err) {
+    if (err) return res.status(500).json({ error: err.message });
+    if (this.changes === 0) return res.status(404).json({ error: 'Silinecek talep bulunamadı.' });
+    res.status(200).json({ message: 'Talep başarıyla silindi.' });
+  });
 });
 
-// Sunucuyu Başlatma
+// Admin İstatistik Özeti
+app.get('/api/admin/stats', (req, res) => {
+  db.get(
+    `SELECT 
+      COUNT(*) as totalTickets,
+      SUM(CASE WHEN status = 'Open' THEN 1 ELSE 0 END) as openTickets,
+      SUM(CASE WHEN status = 'Resolved' THEN 1 ELSE 0 END) as resolvedTickets
+     FROM tickets`,
+    [],
+    (err, ticketStats) => {
+      if (err) return res.status(500).json({ error: err.message });
+      db.get('SELECT COUNT(*) as totalUsers FROM users', [], (uErr, userStats) => {
+        if (uErr) return res.status(500).json({ error: uErr.message });
+        res.status(200).json({
+          totalTickets: ticketStats.totalTickets || 0,
+          openTickets: ticketStats.openTickets || 0,
+          resolvedTickets: ticketStats.resolvedTickets || 0,
+          totalUsers: userStats.totalUsers || 0
+        });
+      });
+    }
+  );
+});
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Müşteri Destek API http://localhost:${PORT} üzerinde çalışıyor.`);
