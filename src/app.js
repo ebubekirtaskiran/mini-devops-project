@@ -6,6 +6,16 @@ const PORT = process.env.PORT || 3000;
 // Middleware - JSON formatında veri almak için
 app.use(express.json());
 
+// Basit İstek Loglama Middleware'i (Monitoring için)
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    console.log(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${duration}ms)`);
+  });
+  next();
+});
+
 // Static dosyaları (frontend) dışarı sunma
 app.use(express.static('src/public'));
 
@@ -23,7 +33,12 @@ let tickets = [
 
 // Health Check Endpoint (Monitoring için)
 app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'UP', message: 'Müşteri Destek API Çalışıyor' });
+  res.status(200).json({
+    status: 'UP',
+    message: 'Müşteri Destek API Çalışıyor',
+    uptime: `${Math.floor(process.uptime())}s`,
+    timestamp: new Date().toISOString()
+  });
 });
 
 // Task #4: F1 - Yeni Destek Talebi Oluşturma (POST)

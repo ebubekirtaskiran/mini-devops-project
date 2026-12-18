@@ -25,3 +25,11 @@ jobs:
 
       - name: Otomatik API Testlerini Çalıştır
         run: npm test
+
+deploy:
+    needs: build-and-test   # Eğer senin ilk job adın 'build' veya 'test' ise burayı ona göre değiştir!
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Trigger Render Deploy
+        run: curl -f -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
