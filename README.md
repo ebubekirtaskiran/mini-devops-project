@@ -1,19 +1,43 @@
-# Müşteri Destek Talep Sistemi (Customer Support Ticket System)
+# 🎧 Müşteri Destek Talep Sistemi (Mini DevOps Project)
 
-Bu proje, Modern Yazılım Mühendisliği - Bulut ve DevOps dersi dönem projesi kapsamında geliştirilmektedir. Müşteri şikâyet ve destek taleplerini yönetmek amacıyla kurgulanmıştır.
+Modern yazılım geliştirme ve DevOps pratikleri (Agile/Kanban, Git Feature Branch & PR, Jest Entegrasyon Testleri, GitHub Actions CI/CD, Docker Konteynerleştirme ve Bulut Dağıtımı) uygulanarak geliştirilmiş uçtan uca **Müşteri Destek Talep Yönetim Sistemi**.
 
-##  Temel Fonksiyonlar
-1. **Talep Oluşturma (Create Ticket):** Yeni destek talebi kaydı açma.
-2. **Talepleri Listeleme ve Filtreleme (Get/Filter Tickets):** Tüm talepleri ve öncelik durumlarını görüntüleme.
-3. **Talep Durumu Güncelleme (Update Ticket Status):** Taleplerin durumunu (Açık, Devam Ediyor, Çözüldü) güncelleme.
+🔗 **Canlı Uygulama (Render Cloud):** [https://mini-devops-project-l4bi.onrender.com](https://mini-devops-project-l4bi.onrender.com)
 
-##  Teknoloji Yığını (Tech Stack)
-* **Backend:** Node.js (Express.js)
-* **Sürüm Kontrolü:** Git & GitHub
-* **CI/CD Pipeline:** GitHub Actions
-* **Konteynerleştirme:** Docker
-* **Bulut Dağıtımı:** Render / Railway
+---
 
-##  Proje Bağlantıları
-* **Kanban Panosu:** [GitHub Projects Board](https://github.com/users/ebubekirtaskiran/projects/2)
-* **GitHub Deposu:** [musteritakip Repository](https://github.com/ebubekirtaskiran/musteritakip)
+## 🚀 Özellikler ve Mimari
+
+- **Katmanlı Veritabanı Yapısı (SQLite):**
+  - `users` tablosu: Rol bazlı kullanıcı yönetimi (`admin` ve `employee`).
+  - `tickets` tablosu: Destek talepleri, öncelik seviyeleri, durum takibi ve admin geri dönüş notları.
+- **Rol Bazlı Yönetim Paneli:**
+  - **Müşteriler:** Yeni destek talebi oluşturabilir ve aktif talepleri takip edebilir.
+  - **Çalışanlar (`calisan / calisan123`):** Taleplere çözüm notu ekleyebilir, durumlarını güncelleyebilir ve silebilir.
+  - **Yöneticiler (`admin / admin123`):** Sistem istatistiklerini görüntüleyebilir ve yeni çalışan hesapları tanımlayabilir.
+- **Gözlemlenebilirlik (Monitoring & Logging):**
+  - `/health` uç noktası ile servis durumu, çalışma süresi (`uptime`) ve zaman damgası izleme.
+  - HTTP istek/yanıt sürelerini kaydeden özel loglama middleware'i.
+
+---
+
+## 🛠️ Teknoloji Yığını ve DevOps Araçları
+
+- **Backend & Veritabanı:** Node.js, Express.js, SQLite3
+- **Frontend:** HTML5, Bootstrap 5, Vanilla JavaScript
+- **Test & Kalite Güvencesi:** Jest, Supertest
+- **CI/CD Pipeline:** GitHub Actions (Otomatik test + Render Deploy Hook tetikleme)
+- **Konteynerleştirme:** Docker (`node:20-alpine`)
+- **Cloud / PaaS:** Render.com
+
+---
+
+## ⚙️ Kurulum ve Çalıştırma
+
+### 1. Yerel Ortamda (Node.js)
+```bash
+git clone [https://github.com/ebubekirtaskiran/mini-devops-project.git](https://github.com/ebubekirtaskiran/mini-devops-project.git)
+cd mini-devops-project
+npm install
+npm test
+npm start
