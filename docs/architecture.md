@@ -1,12 +1,23 @@
-# M��teri Destek Talep Sistemi - Mimari Dok�man
+# Sistem Mimarisi ve Veri Modeli (`docs/architecture.md`)
 
-## 1. Genel Mimarisi
-Uygulama, Node.js ve Express.js framework'� kullan�larak geli�tirilmi� bir RESTful API servisidir. Veriler bellek �zerinde (In-Memory) tutulmakta olup sonraki a�amalarda SQLite veritaban� entegrasyonu hedeflenmektedir.
+## 1. Genel Mimari Yapı
+**Müşteri Destek Talep Sistemi**, istemci-sunucu (Client-Server) mimarisine dayalı, konteynerleştirilmiş ve bulut üzerinde çalışan katmanlı bir web uygulamasıdır:
 
-## 2. Veri Modeli (Ticket Schema)
-* **id:** `string / integer` - Benzersiz talep kimli�i
-* **title:** `string` - Destek talebi ba�l���
-* **description:** `string` - Talebin detayl� a��klamas�
-* **priority:** `string` - �ncelik d�zeyi (Low, Medium, High)
-* **status:** `string` - Talep durumu (Open, In Progress, Closed)
-* **createdAt:** `timestamp` - Olu�turulma tarihi
+```text
+[ Kullanıcı / Admin Tarayıcısı (Bootstrap 5 UI) ]
+                     │
+                     ▼  (HTTPS / REST JSON)
+[ Render PaaS Bulut Ortamı (Docker: node:20-alpine) ]
+                     │
+                     ▼
+[ Node.js & Express.js Sunucusu (Port: 3000 / ENV.PORT) ]
+   ├── Request Logger Middleware (Metot, URL, Status, Süre)
+   ├── Health Check Endpoint (/health)
+   ├── Auth & User Controller (/api/login, /api/users)
+   ├── Ticket CRUD Controller (/api/tickets)
+   └── Admin Stats Controller (/api/admin/stats)
+                     │
+                     ▼  (SQL Queries)
+[ SQLite3 İlişkisel Veritabanı (database.sqlite) ]
+   ├── Tablo 1: users (id, username, password, fullName, role, createdAt)
+   └── Tablo 2: tickets (id, title, description, priority, status, adminNote, createdAt)
